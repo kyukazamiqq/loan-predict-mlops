@@ -1,0 +1,106 @@
+# MLOps Project Configuration
+
+project:
+  name: "mlops_loan_prediction"
+  version: "1.0.0"
+  description: "MLOps pipeline for loan status prediction"
+
+paths:
+  data_dir: "data"
+  raw_data: "data/production_data.csv"
+  processed_data: "data/processed"
+  artifacts_dir: "artifacts"
+  models_dir: "artifacts/models"
+  plots_dir: "artifacts/plots"
+  reports_dir: "artifacts/reports"
+  logs_dir: "logs"
+
+data:
+  target_column: "loan_status"
+  id_column: "customer_id"
+  test_size: 0.2
+  validation_size: 0.1
+  random_state: 42
+
+  categorical_columns:
+    - "occupation_status"
+    - "product_type"
+    - "loan_intent"
+
+  numerical_columns:
+    - "age"
+    - "years_employed"
+    - "annual_income"
+    - "credit_score"
+    - "credit_history_years"
+    - "savings_assets"
+    - "current_debt"
+    - "defaults_on_file"
+    - "delinquencies_last_2yrs"
+    - "derogatory_marks"
+    - "loan_amount"
+    - "interest_rate"
+    - "debt_to_income_ratio"
+    - "loan_to_income_ratio"
+    - "payment_to_income_ratio"
+
+preprocessing:
+  scaling_method: "standard"  # standard, minmax, robust
+  encoding_method: "onehot"   # onehot, label, target
+
+training:
+  models:
+    - name: "xgboost"
+      enabled: true
+      params:
+        n_estimators: 100
+        max_depth: 6
+        learning_rate: 0.1
+        random_state: 42
+        
+    - name: "lightgbm"
+      enabled: true
+      params:
+        n_estimators: 100
+        max_depth: -1
+        learning_rate: 0.1
+        random_state: 42
+        verbose: -1
+        
+    - name: "catboost"
+      enabled: true
+      params:
+        iterations: 100
+        depth: 6
+        learning_rate: 0.1
+        random_seed: 42
+        verbose: 0
+
+tuning:
+  n_trials: 15
+  timeout: 3600
+  cv_folds: 5
+  scoring: "roc_auc"
+
+evaluation:
+  metrics:
+    - "accuracy"
+    - "precision"
+    - "recall"
+    - "f1"
+    - "roc_auc"
+    - "confusion_matrix"
+    - "classification_report"
+
+drift:
+  reference_data_ratio: 0.5
+  report_format: "html"
+  
+inference:
+  host: "0.0.0.0"
+  port: 8000
+  model_name: "xgboost"  # default model for inference
+
+mlflow:
+  tracking_uri: "mlruns"
+  experiment_name: "loan_prediction"

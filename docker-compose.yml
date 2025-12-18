@@ -1,0 +1,99 @@
+version: '3.8'
+
+services:
+  # API only - skip training (uses existing model artifacts)
+  mlops-api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: mlops_api
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./data:/app/data
+      - ./artifacts:/app/artifacts
+      - ./logs:/app/logs
+      - ./config:/app/config
+      - ./mlruns:/app/mlruns
+    environment:
+      - PYTHONPATH=/app
+      - MLFLOW_TRACKING_URI=/app/mlruns
+    command: uvicorn src.inference.api:app --host 0.0.0.0 --port 8000
+    restart: unless-stopped
+
+  # Full pipeline - run training then API
+  mlops-full:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: mlops_full
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./data:/app/data
+      - ./artifacts:/app/artifacts
+      - ./logs:/app/logs
+      - ./config:/app/config
+      - ./mlruns:/app/mlruns
+    environment:
+      - PYTHONPATH=/app
+      - MLFLOW_TRACKING_URI=/app/mlruns
+    command: >
+      sh -c "python src/pipeline/main_pipeline.py && 
+             uvicorn src.inference.api:app --host 0.0.0.0 --port 8000"
+    restart: unless-stopped
+    profiles:
+      - full
+
+  streamlit-dashboard:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: streamlit_dashboard
+    ports:
+      - "8501:8501"
+    volumes:
+      - ./app:/app/app
+      - ./artifacts:/app/artifacts
+    environment:
+      - PYTHONPATH=/app
+      - API_URL=http://mlops-api:8000
+    command: streamlit run app/streamlit_app.py --server.address 0.0.0.0 --server.port 8501
+    depends_on:
+      - mlops-api
+    restart: unless-stopped
+
+  mlops-training:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: mlops_training
+    volumes:
+      - ./data:/app/data
+      - ./artifacts:/app/artifacts
+      - ./logs:/app/logs
+      - ./config:/app/config
+      - ./mlruns:/app/mlruns
+    environment:
+      - PYTHONPATH=/app
+      - MLFLOW_TRACKING_URI=/app/mlruns
+    command: python src/pipeline/main_pipeline.py
+    profiles:
+      - training
+
+  mlflow-server:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: mlflow_server
+    ports:
+      - "5000:5000"
+    volumes:
+      - ./mlruns:/app/mlruns
+      - ./artifacts:/app/artifacts
+    environment:
+      - MLFLOW_TRACKING_URI=/app/mlruns
+    command: mlflow ui --host 0.0.0.0 --port 5000 --backend-store-uri /app/mlruns
+    restart: unless-stopped
+    profiles:
+      - mlflow
